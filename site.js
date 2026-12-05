@@ -12,7 +12,7 @@
   function $(s, c) { return (c || doc).querySelector(s); }
   function $$(s, c) { return Array.prototype.slice.call((c || doc).querySelectorAll(s)); }
   function ico(id, cls) { return '<svg class="i ' + (cls || "") + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
-  function waLink(text) { return "https://wa.me/" + WA + "?text=" + encodeURIComponent(text); }
+  function waLink(text, num) { return "https://wa.me/" + (num || WA) + "?text=" + encodeURIComponent(text); }
   function money(n) { return "UGX " + Number(n).toLocaleString("en-US"); }
 
   /* ---------- toast ---------- */
@@ -272,10 +272,11 @@
   function collect(form) {
     var rows = [];
     $$("[name]", form).forEach(function (el) {
+      if ((el.type === "radio" || el.type === "checkbox") && !el.checked) return;
       var v = (el.value || "").trim();
       if (!v) return;
       var l = $('label[for="' + el.id + '"]', form);
-      rows.push({ label: l ? l.textContent.replace(/[*]/g, "").replace(/\(.*?\)/g, "").trim() : el.name, value: v });
+      rows.push({ label: el.getAttribute("data-label") || (l ? l.textContent.replace(/[*]/g, "").replace(/\(.*?\)/g, "").trim() : el.name), value: v });
     });
     return rows;
   }
@@ -318,12 +319,12 @@
   }
   function viaLink(r) {
     if (r.blob) saveBlob(r.blob, r.name);
-    window.open(waLink(r.text + (r.blob ? "\n\nI am attaching a PDF copy of these details." : "")), "_blank", "noopener");
+    window.open(waLink(r.text + (r.blob ? "\n\nI am attaching a PDF copy of these details." : ""), r.wa), "_blank", "noopener");
     if (r.blob) toast("PDF saved. Attach it in the WhatsApp chat.");
   }
   function sendWhatsApp(r) {
     var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (mobile && r.file && navigator.canShare && navigator.canShare({ files: [r.file] })) {
+    if (mobile && !r.wa && r.file && navigator.canShare && navigator.canShare({ files: [r.file] })) {
       navigator.share({ files: [r.file], title: r.title, text: r.text }).catch(function (err) {
         if (err && err.name !== "AbortError") viaLink(r);
       });
@@ -364,7 +365,9 @@
       (ok ? '<button class="btn ghost" type="button" data-act="save">' + ico("download") + "Download PDF</button>" : "") +
       '<button class="btn ghost" type="button" data-act="close">Done</button>' +
       "</div>" +
-      (ok ? '<p class="modal-fine">On a phone, pick WhatsApp from the share list and choose our chat. On a computer, the PDF downloads and WhatsApp opens so you can attach it.</p>' : "") +
+      (ok ? '<p class="modal-fine">' + (r.wa
+        ? "WhatsApp opens with your details already typed in. Press send, then attach your photo and documents in the same chat. The PDF is saved to your device if you want to attach it too."
+        : "On a phone, pick WhatsApp from the share list and choose our chat. On a computer, the PDF downloads and WhatsApp opens so you can attach it.") + "</p>" : "") +
       "</div>";
     $('[data-act="send"]', modal).addEventListener("click", function () { sendWhatsApp(r); });
     var sv = $('[data-act="save"]', modal);
@@ -386,9 +389,24 @@
       var name = "Anagkazo-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + stamp + ".pdf";
       var blob = pdf ? pdf.output("blob") : null, file = null;
       if (blob) { try { file = new File([blob], name, { type: "application/pdf" }); } catch (err) { file = null; } }
-      openResult({ title: title, text: text, blob: blob, file: file, name: name, form: f });
+      openResult({ title: title, text: text, blob: blob, file: file, name: name, form: f, wa: f.getAttribute("data-wa") });
     });
   });
+
+  /* ---------- add the Register link to the menu and footer on every page ---------- */
+  var navEl = $("#nav");
+  if (navEl && !$('a[href="register.html"]', navEl)) {
+    var rl = doc.createElement("a");
+    rl.href = "register.html";
+    rl.textContent = "Register";
+    navEl.insertBefore(rl, $('a[href="contact.html"]', navEl) || $(".btn", navEl));
+  }
+  var footLinks = $(".foot-links");
+  if (footLinks && !$('a[href="register.html"]', footLinks)) {
+    var fli = doc.createElement("li");
+    fli.innerHTML = '<a href="register.html">Register</a>';
+    footLinks.appendChild(fli);
+  }
 
   /* ---------- newsletter ---------- */
   var nf = $("#newsletter-form");
