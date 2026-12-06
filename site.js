@@ -333,6 +333,39 @@
     viaLink(r);
   }
 
+  /* ---------- email a copy of the PDF (forms with data-email) ---------- */
+  var EMAIL_ENDPOINT = "/api/send-registration";   // serverless function in /api
+  function toBase64(blob) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(String(fr.result).split(",")[1] || ""); };
+      fr.onerror = function () { rej(fr.error); };
+      fr.readAsDataURL(blob);
+    });
+  }
+  function emailCopy(r) {
+    var ready = r.blob ? toBase64(r.blob) : Promise.resolve("");
+    return ready.then(function (b64) {
+      return fetch(EMAIL_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: r.title, filename: r.name, pdf: b64, rows: r.rows, website: r.hp || "" })
+      });
+    }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+    });
+  }
+  function reportEmail(r) {
+    var el = $("#mail-status", modal);
+    if (!el) return;
+    el.textContent = "Emailing a copy to our registration team...";
+    emailCopy(r).then(function () {
+      el.textContent = "A copy was emailed to our registration team.";
+    }, function () {
+      el.textContent = "We could not email a copy just now. Please still send your details on WhatsApp.";
+    });
+  }
+
   var modal, modalLast;
   function closeModal(reset) {
     if (!modal) return;
@@ -368,6 +401,7 @@
       (ok ? '<p class="modal-fine">' + (r.wa
         ? "WhatsApp opens with your details already typed in. Press send, then attach your photo and documents in the same chat. The PDF is saved to your device if you want to attach it too."
         : "On a phone, pick WhatsApp from the share list and choose our chat. On a computer, the PDF downloads and WhatsApp opens so you can attach it.") + "</p>" : "") +
+      (r.email ? '<p class="modal-fine" id="mail-status" role="status" aria-live="polite"></p>' : "") +
       "</div>";
     $('[data-act="send"]', modal).addEventListener("click", function () { sendWhatsApp(r); });
     var sv = $('[data-act="save"]', modal);
@@ -389,7 +423,10 @@
       var name = "Anagkazo-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + stamp + ".pdf";
       var blob = pdf ? pdf.output("blob") : null, file = null;
       if (blob) { try { file = new File([blob], name, { type: "application/pdf" }); } catch (err) { file = null; } }
-      openResult({ title: title, text: text, blob: blob, file: file, name: name, form: f, wa: f.getAttribute("data-wa") });
+      var hpEl = $("[data-hp]", f), wantEmail = f.hasAttribute("data-email");
+      var result = { title: title, text: text, rows: rows, blob: blob, file: file, name: name, form: f, wa: f.getAttribute("data-wa"), email: wantEmail, hp: hpEl ? hpEl.value : "" };
+      openResult(result);
+      if (wantEmail) reportEmail(result);
     });
   });
 
