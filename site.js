@@ -333,37 +333,20 @@
     viaLink(r);
   }
 
-  /* ---------- email a copy of the PDF (forms with data-email) ---------- */
-  var EMAIL_ENDPOINT = "/api/send-registration";   // serverless function in /api
-  function toBase64(blob) {
-    return new Promise(function (res, rej) {
-      var fr = new FileReader();
-      fr.onload = function () { res(String(fr.result).split(",")[1] || ""); };
-      fr.onerror = function () { rej(fr.error); };
-      fr.readAsDataURL(blob);
-    });
-  }
-  function emailCopy(r) {
-    var ready = r.blob ? toBase64(r.blob) : Promise.resolve("");
-    return ready.then(function (b64) {
-      return fetch(EMAIL_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: r.title, filename: r.name, pdf: b64, rows: r.rows, website: r.hp || "" })
-      });
-    }).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-    });
-  }
-  function reportEmail(r) {
-    var el = $("#mail-status", modal);
-    if (!el) return;
-    el.textContent = "Emailing a copy to our registration team...";
-    emailCopy(r).then(function () {
-      el.textContent = "A copy was emailed to our registration team.";
-    }, function () {
-      el.textContent = "We could not email a copy just now. Please still send your details on WhatsApp.";
-    });
+  /* ---------- email draft (forms with data-email) ----------
+     No server or API: the visitor's own mail app opens with the message
+     already written and addressed to us. They only press send. */
+  var EMAIL_TO = "anagkazooutreach@gmail.com";     // inbox that receives registrations
+  function mailHref(r) {
+    var subject = r.title + " - " + ORG;
+    var hello = "Hello " + ORG + " team,\n\n";
+    var bye = "\n\nSent from the website.";
+    var lines = r.rows.map(function (x) { return x.label + ": " + x.value; }).join("\n");
+    var base = "mailto:" + EMAIL_TO + "?subject=" + encodeURIComponent(subject) + "&body=";
+    var body = hello + "Please find my details below.\n\n" + lines + bye;
+    // very long mailto links fail in some mail apps, so fall back to a short note
+    if ((base + encodeURIComponent(body)).length > 1900) body = hello + "My details are in the attached PDF." + bye;
+    return base + encodeURIComponent(body);
   }
 
   var modal, modalLast;
@@ -391,19 +374,22 @@
       '<h3 id="modal-title">' + (ok ? "Your message is ready" : "Send your message on WhatsApp") + "</h3>" +
       (ok ? '<span class="pdf-chip">' + ico("file") + r.name + "</span>" : "") +
       "<p>" + (ok
-        ? "We turned your details into a PDF. Tap the button to send it to us on WhatsApp."
+        ? "We turned your details into a PDF. Choose how you would like to send it to us."
         : "We could not create the PDF just now, but we can still send your details as a WhatsApp message.") + "</p>" +
       '<div class="modal-actions">' +
       '<button class="btn wa" type="button" data-act="send">' + ico("whatsapp", "fill") + (ok ? "Send PDF on WhatsApp" : "Send on WhatsApp") + "</button>" +
+      (r.email ? '<a class="btn ghost" data-act="mail" href="#">' + ico("mail") + "Open email draft</a>" : "") +
       (ok ? '<button class="btn ghost" type="button" data-act="save">' + ico("download") + "Download PDF</button>" : "") +
       '<button class="btn ghost" type="button" data-act="close">Done</button>' +
       "</div>" +
       (ok ? '<p class="modal-fine">' + (r.wa
         ? "WhatsApp opens with your details already typed in. Press send, then attach your photo and documents in the same chat. The PDF is saved to your device if you want to attach it too."
         : "On a phone, pick WhatsApp from the share list and choose our chat. On a computer, the PDF downloads and WhatsApp opens so you can attach it.") + "</p>" : "") +
-      (r.email ? '<p class="modal-fine" id="mail-status" role="status" aria-live="polite"></p>' : "") +
+      (r.email ? '<p class="modal-fine">Prefer email? "Open email draft" opens your mail app with your details already written and addressed to us. Just press send. To attach the PDF as well, download it first.</p>' : "") +
       "</div>";
     $('[data-act="send"]', modal).addEventListener("click", function () { sendWhatsApp(r); });
+    var ml = $('[data-act="mail"]', modal);
+    if (ml) ml.href = mailHref(r);
     var sv = $('[data-act="save"]', modal);
     if (sv) sv.addEventListener("click", function () { saveBlob(r.blob, r.name); });
     $('[data-act="close"]', modal).addEventListener("click", function () { closeModal(r); });
@@ -423,12 +409,29 @@
       var name = "Anagkazo-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + stamp + ".pdf";
       var blob = pdf ? pdf.output("blob") : null, file = null;
       if (blob) { try { file = new File([blob], name, { type: "application/pdf" }); } catch (err) { file = null; } }
-      var hpEl = $("[data-hp]", f), wantEmail = f.hasAttribute("data-email");
-      var result = { title: title, text: text, rows: rows, blob: blob, file: file, name: name, form: f, wa: f.getAttribute("data-wa"), email: wantEmail, hp: hpEl ? hpEl.value : "" };
-      openResult(result);
-      if (wantEmail) reportEmail(result);
+      var hpEl = $("[data-hp]", f);
+      if (hpEl && hpEl.value) return;   // spam trap
+      openResult({ title: title, text: text, rows: rows, blob: blob, file: file, name: name, form: f, wa: f.getAttribute("data-wa"), email: f.hasAttribute("data-email") });
     });
   });
+
+  /* ---------- add the Organogram link to the menu and footer on every page ---------- */
+  var navOrg = $("#nav");
+  if (navOrg && !$('a[href="organogram.html"]', navOrg)) {
+    var ol = doc.createElement("a");
+    ol.href = "organogram.html";
+    ol.textContent = "Organogram";
+    var aboutA = $('a[href="about.html"]', navOrg);
+    navOrg.insertBefore(ol, aboutA ? aboutA.nextSibling : navOrg.firstChild);
+  }
+  var footOrg = $(".foot-links");
+  if (footOrg && !$('a[href="organogram.html"]', footOrg)) {
+    var oli = doc.createElement("li");
+    oli.innerHTML = '<a href="organogram.html">Organogram</a>';
+    var aboutLi = $('a[href="about.html"]', footOrg);
+    if (aboutLi && aboutLi.parentNode.parentNode === footOrg) footOrg.insertBefore(oli, aboutLi.parentNode.nextSibling);
+    else footOrg.appendChild(oli);
+  }
 
   /* ---------- add the Register link to the menu and footer on every page ---------- */
   var navEl = $("#nav");
