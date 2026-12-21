@@ -30,7 +30,7 @@
   });
 
   /* 2. Liquid distortion: the home hero photo ripples where the pointer moves */
-  [].slice.call(doc.querySelectorAll(".hero-photo img, img.arch, img.photo")).forEach(function (img) {
+  [].slice.call(doc.querySelectorAll("img.arch, img.photo")).forEach(function (img) {
     img.loading = "eager";
     if (img.complete && img.naturalWidth) liquid(img);
     else img.addEventListener("load", function () { liquid(img); }, { once: true });
@@ -87,6 +87,35 @@
     cv.hidden = true;
     box.addEventListener("pointermove", poke);
     box.addEventListener("pointerdown", poke);
+  }
+
+  /* Liquid hero: the whole home hero ripples with the pointer, then settles crisp */
+  var hero = doc.querySelector("section.hero");
+  if (hero) {
+    doc.body.insertAdjacentHTML("beforeend",
+      '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquid-hero" x="-5%" y="-5%" width="110%" height="110%">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.008 0.02" numOctaves="2" seed="4" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></svg>');
+    var noise = doc.querySelector("#liquid-hero feTurbulence"), disp = doc.querySelector("#liquid-hero feDisplacementMap");
+    var force = 0, moving = false, last = null;
+    var flow = function (t) {
+      disp.setAttribute("scale", force.toFixed(1));
+      noise.setAttribute("baseFrequency", (0.008 + Math.sin(t / 420) * 0.002) + " " + (0.02 + Math.cos(t / 350) * 0.006));
+      force *= 0.94;
+      moving = force > 0.5;
+      if (moving) requestAnimationFrame(flow); else hero.firstElementChild.style.filter = "";
+    };
+    var stir = function (amount) {
+      force = Math.min(28, force + amount);
+      if (!moving) { moving = true; hero.firstElementChild.style.filter = "url(#liquid-hero)"; requestAnimationFrame(flow); }
+    };
+    hero.addEventListener("pointermove", function (e) {
+      if (last) stir(Math.hypot(e.clientX - last.x, e.clientY - last.y) * 0.08);
+      last = { x: e.clientX, y: e.clientY };
+    });
+    hero.addEventListener("pointerleave", function () { last = null; });
+    hero.addEventListener("pointerdown", function () { stir(22); });
+    setTimeout(function () { stir(26); }, 900);
   }
 
   /* 3. Dither explosion: gallery photos burst into ordered-dither pixels when opened */
