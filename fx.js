@@ -1,12 +1,11 @@
-/* Visual effects: exploded view (Mbale), liquid photo (Home), dither burst (Gallery) */
+/* Visual effects: exploded card grids, liquid photos, dither bursts */
 (function () {
   "use strict";
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   var doc = document;
 
   /* 1. Exploded view: the four work areas lift out of one stacked block on scroll */
-  var grid = doc.querySelector("#what-we-do .pillars");
-  if (grid) {
+  [].slice.call(doc.querySelectorAll(".pillars, .project-grid, .rules")).forEach(function (grid) {
     var cards = [].slice.call(grid.children), queued = false;
     cards.forEach(function (c) { c.classList.remove("reveal"); c.style.position = "relative"; });
     var draw = function () {
@@ -28,17 +27,20 @@
     addEventListener("scroll", ask, { passive: true });
     addEventListener("resize", ask);
     draw();
-  }
+  });
 
   /* 2. Liquid distortion: the home hero photo ripples where the pointer moves */
-  var img = doc.querySelector(".hero-photo img");
-  if (img) (img.complete ? liquid : function () { img.addEventListener("load", liquid, { once: true }); })();
-  function liquid() {
+  [].slice.call(doc.querySelectorAll(".hero-photo img, img.arch, img.photo")).forEach(function (img) {
+    img.loading = "eager";
+    if (img.complete && img.naturalWidth) liquid(img);
+    else img.addEventListener("load", function () { liquid(img); }, { once: true });
+  });
+  function liquid(img) {
     var cv = doc.createElement("canvas"), gl = cv.getContext("webgl");
     if (!gl) return;
     var vs = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}";
     var fs = "precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec2 m,s;uniform float a,c;" +
-      "void main(){vec2 d=v-m;float l=length(d);float w=sin(l*45.-c*7.)*exp(-l*6.)*a*.035;" +
+      "void main(){vec2 d=v-m;float l=length(d);float w=sin(l*45.-c*7.)*exp(-l*6.)*a*.06;" +
       "vec2 u=v+normalize(d+.0001)*w;gl_FragColor=texture2D(t,(u-.5)*s+.5);}";
     var pr = gl.createProgram();
     [[35633, vs], [35632, fs]].forEach(function (x) {
@@ -54,11 +56,14 @@
     try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); } catch (e) { return; }
     var U = function (n) { return gl.getUniformLocation(pr, n); };
     var box = img.parentNode, amp = 0, mx = 0.5, my = 0.5, running = false;
-    cv.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;border-radius:999px 999px 28px 28px";
+    cv.style.cssText = "position:absolute;pointer-events:none;z-index:1";
+    cv.style.borderRadius = getComputedStyle(img).borderRadius;
+    if (getComputedStyle(box).position === "static") box.style.position = "relative";
     box.insertBefore(cv, img.nextSibling);
     function frame(time) {
       var w = img.clientWidth, h = img.clientHeight;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w + "px"; cv.style.height = h + "px"; gl.viewport(0, 0, w, h); }
+      cv.style.left = img.offsetLeft + "px"; cv.style.top = img.offsetTop + "px";
       var ratio = (w / h) / (img.naturalWidth / img.naturalHeight);
       gl.uniform2f(U("s"), Math.min(1, ratio), Math.min(1, 1 / ratio));
       gl.uniform2f(U("m"), mx, my); gl.uniform1f(U("a"), amp); gl.uniform1f(U("c"), time / 1000);
@@ -68,10 +73,16 @@
       cv.hidden = !running;
       if (running) requestAnimationFrame(frame);
     }
+    function start(x, y) {
+      mx = x; my = y; amp = 1;
+      if (!running) { running = true; cv.hidden = false; requestAnimationFrame(frame); }
+    }
+    new IntersectionObserver(function (es, io) {
+      if (es[0].isIntersecting) { io.disconnect(); setTimeout(function () { start(0.5, 0.5); }, 700); }
+    }, { threshold: 0.5 }).observe(img);
     function poke(e) {
       var r = img.getBoundingClientRect();
-      mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.height; amp = 1;
-      if (!running) { running = true; cv.hidden = false; requestAnimationFrame(frame); }
+      start((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     }
     cv.hidden = true;
     box.addEventListener("pointermove", poke);
@@ -79,9 +90,8 @@
   }
 
   /* 3. Dither explosion: gallery photos burst into ordered-dither pixels when opened */
-  var gallery = doc.querySelector(".spiral");
-  if (gallery) gallery.addEventListener("click", function (e) {
-    var item = e.target.closest(".g-item");
+  doc.addEventListener("click", function (e) {
+    var item = e.target.closest(".g-item, .btn.gold, .btn.wa, .btn[href*='#give']");
     if (!item || !e.clientX) return;
     var bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     var colors = ["#f6ba4a", "#93121d", "#ffffff", "#12306a"];
@@ -92,20 +102,20 @@
     for (var gy = -12; gy < 12; gy++) for (var gx = -12; gx < 12; gx++) {
       var d = Math.hypot(gx, gy), t = bayer[((gy & 3) << 2) | (gx & 3)] / 16;
       if (d > 12 || t > 1 - d / 14) continue;
-      bits.push({ x: gx * 8, y: gy * 8, t: t, c: colors[Math.floor(t * 4)] });
+      bits.push({ x: gx * 10, y: gy * 10, t: t, c: colors[Math.floor(t * 4)] });
     }
     requestAnimationFrame(function step(now) {
       start = start || now;
-      var p = (now - start) / 700;
+      var p = (now - start) / 900;
       x.clearRect(0, 0, cv.width, cv.height);
       if (p >= 1) return cv.remove();
       var spread = 1 + 4 * (1 - Math.pow(1 - p, 3));
       bits.forEach(function (b) {
         if (b.t < p - 0.1) return;
         x.fillStyle = b.c;
-        x.fillRect(e.clientX + b.x * spread, e.clientY + b.y * spread + 90 * p * p, 7, 7);
+        x.fillRect(e.clientX + b.x * spread, e.clientY + b.y * spread + 90 * p * p, 9, 9);
       });
       requestAnimationFrame(step);
     });
-  });
+  }, true);
 })();
