@@ -414,3 +414,22 @@ footer.site-footer{background:var(--navy-3);color:#b6c0dc;padding:3.5rem 0 1.5re
 .m-mail .i{flex:none;width:18px;height:18px}
 .m-mail:hover,.m-mail:focus-visible{color:var(--navy);text-decoration:underline}
 @media(max-width:600px){.org-tier + .org-tier{margin-top:2.2rem}.org-tier + .org-tier::before{top:-2.2rem;height:2.2rem}.m-photo{width:104px;height:104px}.m-card.lead .m-photo{width:124px;height:124px}}
+
+
+/* ---------- spiral gallery ---------- */
+.sp-section{overflow:hidden}
+.spiral{position:relative;width:min(100%,980px);aspect-ratio:1;margin:1.5rem auto 0}
+.spiral::before{content:"";position:absolute;inset:11%;border-radius:50%;border:2px dashed rgba(10,35,81,.14)}
+.spiral::after{content:"";position:absolute;inset:23%;border-radius:50%;background:radial-gradient(circle,rgba(246,186,74,.22),transparent 68%);pointer-events:none}
+.sp-orbit{position:absolute;inset:0;animation:sp-turn 120s linear infinite}
+.sp-item{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:0;translate:-50% -50%;border-radius:50%;border:3px solid #fff;box-shadow:0 10px 26px rgba(10,35,81,.22);animation:sp-turn-rev 120s linear infinite;transition:z-index 0s,box-shadow .3s}
+.sp-item img{width:100%;height:100%;object-fit:cover}
+.sp-item .i{right:50%;bottom:50%;margin:0 -.75rem -.75rem 0}
+.sp-item:hover,.sp-item:focus-visible{z-index:5;box-shadow:0 16px 36px rgba(10,35,81,.35)}
+.sp-core{position:absolute;left:50%;top:50%;width:34%;height:34%;margin:0;translate:-50% -50%;border-radius:50%;border:5px solid var(--gold);box-shadow:0 18px 50px rgba(10,35,81,.3);z-index:2}
+.sp-core img{width:100%;height:100%;object-fit:cover}
+.spiral:hover .sp-orbit,.spiral:hover .sp-item,.spiral:focus-within .sp-orbit,.spiral:focus-within .sp-item{animation-play-state:paused}
+@keyframes sp-turn{to{rotate:360deg}}
+@keyframes sp-turn-rev{to{rotate:-360deg}}
+@media(prefers-reduced-motion:reduce){.sp-orbit,.sp-item{animation:none}}
+@media(max-width:600px){.sp-item{border-width:2px}.sp-core{border-width:3px}.sp-section .wrap{padding-left:.6rem;padding-right:.6rem}.sp-section .section-head{padding:0 .6rem}}
