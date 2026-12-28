@@ -42,7 +42,7 @@
   if (toggle) {
     toggle.addEventListener("click", function () { setNav(!doc.body.classList.contains("nav-open")); });
     $$("#nav a").forEach(function (a) { a.addEventListener("click", function () { setNav(false); }); });
-    window.addEventListener("resize", function () { if (window.innerWidth > 980) setNav(false); });
+    window.addEventListener("resize", function () { if (window.innerWidth > 1160) setNav(false); });
   }
 
   /* ---------- floating buttons + header shadow ---------- */
@@ -435,11 +435,13 @@
 
   /* ---------- add the Register link to the menu and footer on every page ---------- */
   var navEl = $("#nav");
-  if (navEl && !$('a[href="register.html"]', navEl)) {
+  if (navEl && !$(".reg-btn")) {
     var rl = doc.createElement("a");
     rl.href = "register.html";
-    rl.textContent = "Register";
-    navEl.insertBefore(rl, $('a[href="contact.html"]', navEl) || $(".btn", navEl));
+    rl.className = "reg-btn";
+    if (/register(\.html)?$/.test(location.pathname)) rl.setAttribute("aria-current", "page");
+    rl.innerHTML = "<span>Register</span>";
+    navEl.parentNode.insertBefore(rl, navEl.nextSibling);
   }
   var footLinks = $(".foot-links");
   if (footLinks && !$('a[href="register.html"]', footLinks)) {
@@ -475,5 +477,22 @@
         else if (!e.shiftKey && doc.activeElement === last) { first.focus(); e.preventDefault(); }
       }
     }
+  });
+})();
+
+/* team carousel: duplicate the row so it loops without a gap */
+(function () {
+  var box = document.querySelector(".team-marquee");
+  if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var track = box.querySelector(".team-track"), copy = track.firstElementChild.cloneNode(true);
+  copy.setAttribute("aria-hidden", "true");
+  track.appendChild(copy);
+  box.classList.add("is-running");
+  var btn = document.querySelector(".team-pause");
+  btn.hidden = false;
+  btn.addEventListener("click", function () {
+    var paused = box.classList.toggle("is-paused");
+    btn.setAttribute("aria-pressed", String(paused));
+    btn.textContent = paused ? "Play" : "Pause";
   });
 })();
