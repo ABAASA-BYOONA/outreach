@@ -90,9 +90,43 @@
   }
 
   /* 3. Dither explosion: gallery photos burst into ordered-dither pixels when opened */
+  /* 4. Emoji bursts: red hearts for Give, party poppers for Register */
+  function emojiBurst(px, py, emoji) {
+    for (var i = 0; i < 22; i++) {
+      var s = doc.createElement("span");
+      s.textContent = emoji;
+      s.setAttribute("aria-hidden", "true");
+      s.style.cssText = "position:fixed;pointer-events:none;z-index:9999;line-height:1;left:" + px + "px;top:" + py +
+        "px;font-size:" + (16 + Math.random() * 18) + "px";
+      doc.body.appendChild(s);
+      var angle = i / 22 * Math.PI * 2 + Math.random() * 0.4, far = 60 + Math.random() * 100;
+      var dx = Math.cos(angle) * far, dy = Math.sin(angle) * far, turn = Math.random() * 80 - 40;
+      var at = function (x, y, k) { return "translate(-50%,-50%) translate(" + x + "px," + y + "px) scale(" + k + ") rotate(" + turn + "deg)"; };
+      s.animate([
+        { transform: at(0, 0, 0.3), opacity: 1 },
+        { transform: at(dx, dy, 1.1), opacity: 1, offset: 0.6 },
+        { transform: at(dx * 1.15, dy + 70, 0.8), opacity: 0 }
+      ], { duration: 900, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" })
+        .onfinish = (function (el) { return function () { el.remove(); }; })(s);
+    }
+  }
+  doc.addEventListener("click", function (e) {
+    var link = e.target.closest(".reg-btn, .btn[href*='#give'], .btn[href^='register.html']");
+    if (!link || !doc.body.animate) return;
+    var box = link.getBoundingClientRect();
+    emojiBurst(e.clientX || box.left + box.width / 2, e.clientY || box.top + box.height / 2,
+      link.getAttribute("href").indexOf("#give") > -1 ? "\u2764\uFE0F" : "\uD83C\uDF89");
+    /* hold a normal click briefly so the burst is seen before the next page loads */
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target) return;
+    if (link.pathname !== location.pathname) {
+      e.preventDefault();
+      setTimeout(function () { location.href = link.href; }, 550);
+    }
+  }, true);
+
   doc.addEventListener("click", function (e) {
     var item = e.target.closest(".g-item, .btn.gold, .btn.wa, .btn[href*='#give']");
-    if (!item || !e.clientX) return;
+    if (!item || !e.clientX || item.matches("[href*='#give'], [href^='register.html']")) return;
     var bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     var colors = ["#f6ba4a", "#93121d", "#ffffff", "#12306a"];
     var cv = doc.createElement("canvas"), x = cv.getContext("2d"), bits = [], start = null;
